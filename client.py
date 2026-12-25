@@ -1,20 +1,34 @@
 
 import socket
+import ssl
 
-client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+# Configure TLS client
+context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+context.minimum_version = ssl.TLSVersion.TLSv1_3
+context.maximum_version = ssl.TLSVersion.TLSv1_3
 
-client.connect(("127.0.0.1", 5000))
+# Trust our server certificate
+context.load_verify_locations(cafile="certs/server.crt")
 
-message = b"HELLO"
+# Create TCP connection
+client = socket.create_connection(("127.0.0.1", 5000))
 
-client.sendall(message)
+# Upgrade TCP connection to TLS
+with context.wrap_socket(
+    client,
+    server_hostname="localhost"
+) as tls_client:
 
-print("Sent:", message)
-print("Hexadecimal:", message.hex())
+    print("TLS connection established!")
+    print("TLS Version:", tls_client.version())
+    print("Cipher:", tls_client.cipher())
 
-response = client.recv(1024)
+    message = b"HELLO"
 
-print("Server response:", response.decode())
+    tls_client.sendall(message)
 
-client.close()
+    print("Sent:", message)
 
+    response = tls_client.recv(1024)
+
+    print("Server response:", response.decode())
